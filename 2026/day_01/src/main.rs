@@ -30,15 +30,13 @@ fn get_freqs<T: Eq + Hash + Clone>(xs: &[T]) -> HashMap<T, usize> {
 fn find_n_smallest<T: Ord>(xs: impl IntoIterator<Item = T>, n: usize) -> BinaryHeap<T> {
     // max heap holding the n smallest elements
     let mut pq = BinaryHeap::with_capacity(n);
-    for x in xs.into_iter() {
+    for x in xs {
         if pq.len() < n {
             pq.push(x);
-        } else {
-            if let Some(mut greatest_of_n) = pq.peek_mut()
-                && x < *greatest_of_n
-            {
-                *greatest_of_n = x
-            }
+        } else if let Some(mut greatest_of_n) = pq.peek_mut()
+            && x < *greatest_of_n
+        {
+            *greatest_of_n = x;
         }
     }
     pq
