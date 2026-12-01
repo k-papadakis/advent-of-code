@@ -27,34 +27,42 @@ fn get_freqs<T: Eq + Hash + Clone>(xs: &[T]) -> HashMap<T, usize> {
     })
 }
 
-fn find_top_n<T: Ord>(xs: impl IntoIterator<Item = T>, n: usize) -> BinaryHeap<T> {
-    let mut pq = BinaryHeap::with_capacity(n + 1);
+fn find_n_smallest<T: Ord>(xs: impl IntoIterator<Item = T>, n: usize) -> BinaryHeap<T> {
+    // max heap holding the n smallest elements
+    let mut pq = BinaryHeap::with_capacity(n);
     for x in xs.into_iter() {
-        pq.push(x);
-        if pq.len() > n {
-            pq.pop();
+        if pq.len() < n {
+            pq.push(x);
+        } else {
+            if let Some(mut greatest_of_n) = pq.peek_mut()
+                && x < *greatest_of_n
+            {
+                *greatest_of_n = x
+            }
         }
     }
     pq
 }
 
-fn find_most_common<I, T>(freqs: I, n: usize) -> Vec<T>
+fn find_most_common<I, T, C>(freqs: I, n: usize) -> Vec<T>
 where
     T: Ord,
-    I: IntoIterator<Item = (T, usize)>,
+    C: Ord,
+    I: IntoIterator<Item = (T, C)>,
 {
-    find_top_n(freqs.into_iter().map(|(key, freq)| (Reverse(freq), key)), n)
+    find_n_smallest(freqs.into_iter().map(|(key, freq)| (Reverse(freq), key)), n)
         .into_iter()
         .map(|(_, id)| id)
         .collect()
 }
 
-fn find_least_common<I, T>(freqs: I, n: usize) -> Vec<T>
+fn find_least_common<I, T, C>(freqs: I, n: usize) -> Vec<T>
 where
     T: Ord,
-    I: IntoIterator<Item = (T, usize)>,
+    C: Ord,
+    I: IntoIterator<Item = (T, C)>,
 {
-    find_top_n(freqs.into_iter().map(|(key, freq)| (freq, key)), n)
+    find_n_smallest(freqs.into_iter().map(|(key, freq)| (freq, key)), n)
         .into_iter()
         .map(|(_, id)| id)
         .collect()
@@ -66,12 +74,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let ids = parse(contents)?;
     let freqs = get_freqs(&ids);
 
-    let most_common = find_most_common(freqs.clone(), 3);
-    let part_1: Id = most_common.iter().product();
+    let most_common = find_most_common(&freqs, 3);
+    let part_1: Id = most_common.into_iter().product();
     println!("Part 1: {part_1}");
 
-    let least_common = find_least_common(freqs, 3);
-    let part_2: Id = least_common.iter().product();
+    let least_common = find_least_common(&freqs, 3);
+    let part_2: Id = least_common.into_iter().product();
     println!("Part 2: {part_2}");
 
     Ok(())
