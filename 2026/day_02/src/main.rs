@@ -12,12 +12,12 @@ fn main() {
         .map(|c| PATTERN.find(c).unwrap())
         .collect();
 
-    let part_1: i32 = iter::zip(
+    let part_1: usize = iter::zip(
         iter::chain(iter::once(0), program.iter().copied()),
         program.iter().copied(),
     )
-    .map(|(a, b)| (b as i32 - a as i32).rem_euclid(N as i32))
-    .map(|x| if x == 0 { 6 } else { x })
+    .map(|(a, b)| (b + N - a) % N)
+    .map(|x| if x == 0 { N } else { x })
     .sum();
 
     println!("Part 1: {part_1}");
