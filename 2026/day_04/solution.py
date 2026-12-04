@@ -3,8 +3,8 @@ from pathlib import Path
 
 
 def strike(barcode: str, start: int, step: int) -> bool:
-    # uniq = set(barcode[start::step])
-    # return len(uniq) == 1 or (len(uniq) == 2 and "?" in uniq)
+    uniq = set(barcode[start::step])
+    return len(uniq) == 1 or (len(uniq) == 2 and "?" in uniq)
 
 
 def try_num_instructions(barcode: str, n: int) -> bool:
@@ -20,9 +20,14 @@ def find_num_required_instructions(barcode: str) -> int:
 def main() -> None:
     file_path = sys.argv[1]
     contents = Path(file_path).read_text()
+
     barcodes = contents.strip().splitlines()
     part_1 = sum(map(find_num_required_instructions, barcodes))
     print(f"Part 1: {part_1}")
+
+    one_barcode = "".join(barcodes)
+    part_2 = find_num_required_instructions(one_barcode)
+    print(f"Part 2: {part_2}")
 
 
 if __name__ == "__main__":
