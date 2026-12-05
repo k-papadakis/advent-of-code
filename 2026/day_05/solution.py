@@ -69,9 +69,19 @@ def press_button(screen: Screen, button: Button) -> Screen:
         case Divide(divisor):
             return screen // divisor
         case Replace(old, new):
-            return int(str(screen).replace(str(old), str(new)))
+            n, e, s = screen, 1, 0
+            while n:
+                n, r = divmod(n, 10)
+                s += e * (r if r != old else new)
+                e *= 10
+            return s if s != old else new
         case Octal():
-            return int(oct(screen)[2:])
+            n, e, s = screen, 1, 0
+            while n:
+                n, r = divmod(n, 8)
+                s += e * r
+                e *= 10
+            return s
         case Backspace():
             return screen // 10
 
