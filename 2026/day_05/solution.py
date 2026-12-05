@@ -8,7 +8,7 @@ from pathlib import Path
 
 @dataclass
 class Append:
-    number: int
+    digit: int
 
 
 @dataclass
@@ -62,8 +62,8 @@ def parse_buttons(contents: str) -> list[Button]:
 
 def press_button(screen: Screen, button: Button) -> Screen:
     match button:
-        case Append(number):
-            return 10 * screen + number
+        case Append(digit):
+            return 10 * screen + digit
         case Multiply(multiplier):
             return multiplier * screen
         case Divide(divisor):
@@ -97,6 +97,25 @@ def press_button_sequence(buttons: Iterable[Button]) -> int:
     return reduce(press_button, buttons, 0)
 
 
+def reachable_screens(available_buttons: list[Button]) -> list[Screen]:
+    reachable: set[Screen] = set()
+    stack = [0]
+
+    while stack:
+        screen = stack.pop()
+
+        if screen in reachable:
+            continue
+        reachable.add(screen)
+
+        for button in available_buttons:
+            next_screen = press_button(screen, button)
+            if next_screen < 10**4:
+                stack.append(next_screen)
+
+    return sorted(reachable)
+
+
 def main():
     file_path = sys.argv[1]
     contents = Path(file_path).read_text()
@@ -111,6 +130,9 @@ def main():
         )
     )
     print(f"Part 1: {part_1}")
+
+    part_2 = sum(reachable_screens(available_buttons))
+    print(f"Part 2: {part_2}")
 
 
 if __name__ == "__main__":
