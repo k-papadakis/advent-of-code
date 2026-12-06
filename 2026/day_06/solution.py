@@ -25,7 +25,7 @@ def find_midpoint[T](graph: Graph[T]) -> T:
     assert len(corners) == 4
 
     levels = [{c} for c in corners]
-    visited: list[set[int]] = [set() for _ in range(4)]
+    visited = [set() for _ in range(4)]
 
     while not (intersection := set.intersection(*levels)):
         for i in range(4):
