@@ -1,23 +1,21 @@
 import sys
+from copy import deepcopy
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
-type Vec = tuple[int, int]
-
 type Node = str
-
-SHOVEL: Node = "SHOVEL"
 
 
 @dataclass
 class At:
-    pos: Vec
+    pos: tuple[int, int]
 
 
 @dataclass
 class From:
     source: Node
-    delta: Vec
+    delta: tuple[int, int]
 
 
 @dataclass
@@ -26,16 +24,16 @@ class Between:
     source2: Node
 
 
-type Instruction = At | From | Between
+type Instruction = tuple[Node, At | From | Between]
 
 
-def parse_instructions(contents: str) -> dict[Node, Instruction]:
+def parse_instructions(contents: str) -> list[Instruction]:
 
-    def parse_vec(s: str) -> Vec:
+    def parse_vec(s: str) -> tuple[int, int]:
         x, y = s.split(",")
         return int(x), int(y)
 
-    def parse_line(line: str) -> tuple[Node, Instruction]:
+    def parse_line(line: str) -> Instruction:
         node, rest = line.split(" is", 1)
         if rest.startswith(" at "):
             return node, At(parse_vec(rest.removeprefix(" at ")))
@@ -48,24 +46,113 @@ def parse_instructions(contents: str) -> dict[Node, Instruction]:
         else:
             raise ValueError(f"Could not parse: {line}")
 
-    return dict(map(parse_line, contents.splitlines()))
+    return list(map(parse_line, contents.splitlines()))
 
 
-def add(a: Vec, b: Vec) -> Vec:
-    return (a[0] + b[0], a[1] + b[1])
+def collect_nodes(instructions: list[Instruction]) -> list[Node]:
+    nodes: set[Node] = set()
+    for node, instr in instructions:
+        nodes.add(node)
+        match instr:
+            case At():
+                pass
+            case From(s, _):
+                nodes.add(s)
+            case Between(s1, s2):
+                nodes.add(s1)
+                nodes.add(s2)
+    return sorted(nodes)
 
 
-def find_node(instructions: dict[Node, Instruction], node: Node) -> Vec:
-    match instructions[node]:
-        case At(pos):
-            return pos
-        case From(source, delta):
-            return add(delta, find_node(instructions, source))
-        case Between(source1, source2):
-            a = find_node(instructions, source1)
-            b = find_node(instructions, source2)
-            c = add(a, b)
-            return (c[0] // 2, c[1] // 2)
+type Vec = list[Fraction]
+type Mat = list[list[Fraction]]
+
+
+def make_equations(
+    instructions: list[Instruction], nodes: list[Node]
+) -> tuple[Mat, Vec, Vec]:
+    idx = {n: i for i, n in enumerate(nodes)}
+
+    def make_equation(instruction: Instruction) -> tuple[Vec, Fraction, Fraction]:
+        row = [Fraction(0)] * len(idx)
+        node, instr = instruction
+        match instr:
+            case At((x, y)):
+                row[idx[node]] = Fraction(1)
+                return row, Fraction(x), Fraction(y)
+            case From(s, (x, y)):
+                row[idx[node]] = Fraction(1)
+                row[idx[s]] = Fraction(-1)
+                return row, Fraction(x), Fraction(y)
+            case Between(s1, s2):
+                row[idx[node]] = Fraction(2)
+                row[idx[s1]] = Fraction(-1)
+                row[idx[s2]] = Fraction(-1)
+                return row, Fraction(0), Fraction(0)
+
+    a, bx, by = zip(*map(make_equation, instructions))
+    return list(a), list(bx), list(by)
+
+
+def reduced_row_echelon_form(a: Mat, b: Vec) -> tuple[Mat, Vec]:
+    a, b = deepcopy(a), deepcopy(b)
+    h, k = 0, 0
+    m, n = len(a), len(a[0])
+
+    while h < m and k < n:
+        i_max = max(range(h, m), key=lambda i: abs(a[i][k]))
+        if a[i_max][k] == 0:
+            k += 1
+            continue
+
+        a[h], a[i_max] = a[i_max], a[h]
+        b[h], b[i_max] = b[i_max], b[h]
+
+        pivot = a[h][k]
+        for j in range(k, n):
+            a[h][j] /= pivot
+        b[h] /= pivot
+
+        for i in range(m):
+            if i == h or a[i][k] == 0:
+                continue
+            f = a[i][k]
+            for j in range(k, n):
+                a[i][j] -= f * a[h][j]
+            b[i] -= f * b[h]
+
+        h += 1
+        k += 1
+
+    return a, b
+
+
+def partial_solve(a: Mat, b: Vec) -> list[Fraction | None]:
+    a, b = reduced_row_echelon_form(a, b)
+
+    sol: list[Fraction | None] = [None] * len(a[0])
+
+    for row, rhs in zip(a, b):
+        nonzeros = [i for i, x in enumerate(row) if x != 0]
+        match nonzeros:
+            case [i]:
+                sol[i] = rhs
+            case _:
+                pass
+
+    return sol
+
+
+def solve(instructions: list[Instruction]) -> dict[Node, tuple[Fraction, Fraction]]:
+    nodes = collect_nodes(instructions)
+    a, bx, by = make_equations(instructions, nodes)
+    solx = partial_solve(a, bx)
+    soly = partial_solve(a, by)
+    return {
+        nodes[i]: (x, y)
+        for i, (x, y) in enumerate(zip(solx, soly))
+        if x is not None and y is not None
+    }
 
 
 def main() -> None:
@@ -73,8 +160,13 @@ def main() -> None:
     contents = Path(file_path).read_text()
 
     instructions = parse_instructions(contents)
-    part_1 = find_node(instructions, SHOVEL)
+    sol = solve(instructions)
+
+    part_1 = sol["SHOVEL"]
     print(f"Part 1: {part_1}")
+
+    part_2 = sol["X"]
+    print(f"Part 2: {part_2}")
 
 
 if __name__ == "__main__":
