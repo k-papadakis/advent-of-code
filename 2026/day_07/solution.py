@@ -70,34 +70,39 @@ type Mat = list[list[Fraction]]
 
 def make_equations(
     instructions: list[Instruction], nodes: list[Node]
-) -> tuple[Mat, Vec, Vec]:
+) -> tuple[Mat, Mat]:
     idx = {n: i for i, n in enumerate(nodes)}
 
-    def make_equation(instruction: Instruction) -> tuple[Vec, Fraction, Fraction]:
+    def make_equation(instruction: Instruction) -> tuple[Vec, Vec]:
         row = [Fraction(0)] * len(idx)
         node, instr = instruction
         match instr:
             case At((x, y)):
                 row[idx[node]] = Fraction(1)
-                return row, Fraction(x), Fraction(y)
+                return row, [Fraction(x), Fraction(y)]
             case From(s, (x, y)):
                 row[idx[node]] = Fraction(1)
                 row[idx[s]] = Fraction(-1)
-                return row, Fraction(x), Fraction(y)
+                return row, [Fraction(x), Fraction(y)]
             case Between(s1, s2):
                 row[idx[node]] = Fraction(2)
                 row[idx[s1]] = Fraction(-1)
                 row[idx[s2]] = Fraction(-1)
-                return row, Fraction(0), Fraction(0)
+                return row, [Fraction(0), Fraction(0)]
 
-    a, bx, by = zip(*map(make_equation, instructions))
-    return list(a), list(bx), list(by)
+    a: Mat = []
+    b: Mat = []
+    for row, rhs in map(make_equation, instructions):
+        a.append(row)
+        b.append(rhs)
+
+    return a, b
 
 
-def reduced_row_echelon_form(a: Mat, b: Vec) -> tuple[Mat, Vec]:
+def reduced_row_echelon_form(a: Mat, b: Mat) -> tuple[Mat, Mat]:
     a, b = deepcopy(a), deepcopy(b)
     h, k = 0, 0
-    m, n = len(a), len(a[0])
+    m, n, p = len(a), len(a[0]), len(b[0])
 
     while h < m and k < n:
         i_max = max(range(h, m), key=lambda i: abs(a[i][k]))
@@ -111,7 +116,9 @@ def reduced_row_echelon_form(a: Mat, b: Vec) -> tuple[Mat, Vec]:
         pivot = a[h][k]
         for j in range(k, n):
             a[h][j] /= pivot
-        b[h] /= pivot
+
+        for j in range(p):
+            b[h][j] /= pivot
 
         for i in range(m):
             if i == h or a[i][k] == 0:
@@ -119,7 +126,9 @@ def reduced_row_echelon_form(a: Mat, b: Vec) -> tuple[Mat, Vec]:
             f = a[i][k]
             for j in range(k, n):
                 a[i][j] -= f * a[h][j]
-            b[i] -= f * b[h]
+
+            for j in range(p):
+                b[i][j] -= f * b[h][j]
 
         h += 1
         k += 1
@@ -127,10 +136,10 @@ def reduced_row_echelon_form(a: Mat, b: Vec) -> tuple[Mat, Vec]:
     return a, b
 
 
-def partial_solve(a: Mat, b: Vec) -> list[Fraction | None]:
+def partial_solve(a: Mat, b: Mat) -> list[list[Fraction] | None]:
     a, b = reduced_row_echelon_form(a, b)
 
-    sol: list[Fraction | None] = [None] * len(a[0])
+    sol: list[list[Fraction] | None] = [None] * len(a[0])
 
     for row, rhs in zip(a, b):
         nonzeros = [i for i, x in enumerate(row) if x != 0]
@@ -145,14 +154,9 @@ def partial_solve(a: Mat, b: Vec) -> list[Fraction | None]:
 
 def solve(instructions: list[Instruction]) -> dict[Node, tuple[Fraction, Fraction]]:
     nodes = collect_nodes(instructions)
-    a, bx, by = make_equations(instructions, nodes)
-    solx = partial_solve(a, bx)
-    soly = partial_solve(a, by)
-    return {
-        nodes[i]: (x, y)
-        for i, (x, y) in enumerate(zip(solx, soly))
-        if x is not None and y is not None
-    }
+    a, b = make_equations(instructions, nodes)
+    sols = partial_solve(a, b)
+    return {nodes[i]: (s[0], s[1]) for i, s in enumerate(sols) if s is not None}
 
 
 def main() -> None:
