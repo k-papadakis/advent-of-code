@@ -1,5 +1,4 @@
 import sys
-from copy import deepcopy
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -7,18 +6,18 @@ from pathlib import Path
 type Node = str
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class At:
     pos: tuple[int, int]
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class From:
     source: Node
     delta: tuple[int, int]
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class Between:
     source1: Node
     source2: Node
@@ -100,7 +99,9 @@ def make_equations(
 
 
 def reduced_row_echelon_form(a: Mat, b: Mat) -> tuple[Mat, Mat]:
-    a, b = deepcopy(a), deepcopy(b)
+    a = [row[:] for row in a]
+    b = [row[:] for row in b]
+
     h, k = 0, 0
     m, n, p = len(a), len(a[0]), len(b[0])
 
@@ -136,10 +137,10 @@ def reduced_row_echelon_form(a: Mat, b: Mat) -> tuple[Mat, Mat]:
     return a, b
 
 
-def partial_solve(a: Mat, b: Mat) -> list[list[Fraction] | None]:
+def partial_solve(a: Mat, b: Mat) -> list[Vec | None]:
     a, b = reduced_row_echelon_form(a, b)
 
-    sol: list[list[Fraction] | None] = [None] * len(a[0])
+    sol: list[Vec | None] = [None] * len(a[0])
 
     for row, rhs in zip(a, b):
         nonzeros = [i for i, x in enumerate(row) if x != 0]
@@ -152,11 +153,11 @@ def partial_solve(a: Mat, b: Mat) -> list[list[Fraction] | None]:
     return sol
 
 
-def solve(instructions: list[Instruction]) -> dict[Node, tuple[Fraction, Fraction]]:
+def solve(instructions: list[Instruction]) -> dict[Node, Vec | None]:
     nodes = collect_nodes(instructions)
     a, b = make_equations(instructions, nodes)
-    sols = partial_solve(a, b)
-    return {nodes[i]: (s[0], s[1]) for i, s in enumerate(sols) if s is not None}
+    sol = partial_solve(a, b)
+    return dict(zip(nodes, sol))
 
 
 def main() -> None:
